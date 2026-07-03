@@ -44,6 +44,31 @@ conda env create -f environment.yaml
 conda activate diff_retinex_env
 ```
 
+## Pretrained weights
+
+One-step inference needs the TDN decomposition weights and the two consistency-model
+students (`_gen`). Download them from the
+[v1.0 release](https://github.com/xujianscut/Consist-Retinex/releases/tag/v1.0):
+
+```bash
+bash download_weights.sh      # extracts to ./weights
+```
+
+Layout after extraction:
+
+```
+weights/
+├── tdn/checkpoint_LOL_Diff_TDN.pth         # TDN (LOL / LOL-v1)
+├── tdn/checkpoint_lolv2_real_Diff_TDN.pth  # TDN (VE-LOL-L / LOL-v2 real)
+├── rda/final_gen.pth                       # reflectance consistency model
+└── ida/final_gen.pth                       # illumination consistency model
+```
+
+Point each test config's `resume_state` at the corresponding checkpoint, e.g.
+`"resume_state": "weights/rda/final_gen.pth"` for `test_rda.py` and
+`"weights/ida/final_gen.pth"` for `test_ida.py`. Only the `_gen` (student) weights are
+required; the EMA target is copied from the student automatically when absent.
+
 ## Datasets
 
 Paired training/testing on **LOL** and **VE-LOL-L**; unpaired evaluation on **DICM** and **VV**.
