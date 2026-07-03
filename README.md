@@ -11,6 +11,8 @@ objective** (temporal consistency + paired ground-truth fixed-point alignment) a
 endpoint used at inference. At test time each component is restored in a single forward pass
 and the result is reconstructed as `Î = R̂ ⊙ L̂`.
 
+![Consist-Retinex architecture](assets/architecture.png)
+
 ## Method overview
 
 1. **TDN decomposition** (`model/Diff_TDN`): `(R_l, L_l) = D(I_l)`, `(R_n, L_n) = D(I_n)`.
@@ -90,22 +92,32 @@ cd model/Diff_IDA && python train_ida.py -c config/Consistency_IDA.json
 
 ## One-step inference & evaluation
 
+Ready-to-use configs are provided under `model/Diff_RDA/config/inference_{lol,velol}.json` and
+`model/Diff_IDA/config/inference_{lol,velol}.json`. They point `resume_state` at the downloaded
+`weights/` and write outputs to `outputs/`. Example for **LOL**:
+
 ```bash
 # 1) restore reflectance (one step)
-cd model/Diff_RDA && python test_rda.py -c config/<your_rda_test>.json
+cd model/Diff_RDA && python test_rda.py -c config/inference_lol.json && cd ../..
 
 # 2) restore illumination (one step)
-cd model/Diff_IDA && python test_ida.py -c config/<your_ida_test>.json
+cd model/Diff_IDA && python test_ida.py -c config/inference_lol.json && cd ../..
 
 # 3) fuse components  Î = R̂ ⊙ L̂
-python hc-n.py --rda_dir <R̂_dir> --ida_dir <L̂_dir> --output_dir <out> --gt_dir <GT>
+python hc-n.py \
+  --rda_dir outputs/lol/rda/results \
+  --ida_dir outputs/lol/ida/results \
+  --output_dir outputs/lol/fused \
+  --gt_dir <normal-light GT dir>
 
 # 4) full-reference metrics
-python eva.py --results_dir <out> --gt_dir <GT>
+python eva.py --results_dir outputs/lol/fused --gt_dir <normal-light GT dir>
 ```
 
-Metrics are computed **without** GT-mean adjustment (add `--use_gtmeans` to `hc-n.py` only if you
-want the brightness-normalized variant). `eva.py` pairs results and ground truth by sorted order.
+For **VE-LOL-L**, swap `inference_lol.json` → `inference_velol.json` (component data
+`dataset/LOL_L/test`) and evaluate against the VE-LOL-L normal-light images. Metrics are
+computed **without** GT-mean adjustment (add `--use_gtmeans` to `hc-n.py` only if you want the
+brightness-normalized variant). `eva.py` pairs results and ground truth by sorted order.
 
 ## Reproduced results (one-step)
 
