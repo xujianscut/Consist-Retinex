@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+# data & artifacts (not tracked)
+dataset/
+datasets/
+weights/
+*_weights/
+pretrained_weights/
+experiments/
+results/
+results-*/
+results_*/
+offical_results/
+test_dataset/
+*.pth
+*.ckpt
+*.npy
+*.png
+*.jpg
+*.log
+.DS_Store

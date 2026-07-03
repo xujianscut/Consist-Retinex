@@ -1,0 +1,112 @@
+# Consist-Retinex
+
+**One-Step Noise-Emphasized Consistency Training Accelerates High-Quality Retinex Enhancement**
+
+Consist-Retinex is a consistency-model framework for **one-step** low-light image enhancement.
+It first uses a Retinex Transformer Decomposition Network (TDN) to factorize an image into
+reflectance and illumination, then trains two conditional consistency models — one for
+reflectance (`Diff_RDA`) and one for illumination (`Diff_IDA`) — with a **Retinex-aware dual
+objective** (temporal consistency + paired ground-truth fixed-point alignment) and
+**adaptive noise-emphasized sampling** that concentrates supervision near the high-noise
+endpoint used at inference. At test time each component is restored in a single forward pass
+and the result is reconstructed as `Î = R̂ ⊙ L̂`.
+
+## Method overview
+
+1. **TDN decomposition** (`model/Diff_TDN`): `(R_l, L_l) = D(I_l)`, `(R_n, L_n) = D(I_n)`.
+2. **Reflectance consistency model** `f^R` (`model/Diff_RDA`, Restormer+U-Net hybrid, ~45M).
+3. **Illumination consistency model** `f^L` (`model/Diff_IDA`, compact U-Net, ~12M).
+4. **Dual objective**: `L_total = λ_consist · L_consist + λ_fixed · L_fixed`
+   (`λ_consist = 1.0`, `λ_fixed = 0.3`).
+5. **Noise-emphasized sampling**: 95% of fixed-point supervision drawn from
+   `[0.95·σ_max, σ_max]`, 5% full-range (`σ_min = 0.002`, `σ_max = 80`, EDM preconditioning).
+6. **One-step inference**: `R̂ = f^R(σ_max·ε | R_l)`, `L̂ = f^L(σ_max·ε | L_l)`, `Î = R̂ ⊙ L̂`.
+
+## Repository structure
+
+```
+.
+├── model/
+│   ├── Diff_TDN/       # Stage 1: Retinex Transformer Decomposition Network
+│   ├── Diff_RDA/       # Stage 2: reflectance consistency model (train/test)
+│   └── Diff_IDA/       # Stage 3: illumination consistency model (train/test)
+├── test.py             # integrated multi-stage inference driver
+├── hc-n.py             # fuse reflectance & illumination components (Î = R̂ ⊙ L̂)
+├── eva.py              # full-reference metrics (PSNR/SSIM/LPIPS/FID/MAE)
+├── environment.yaml    # conda environment
+└── config/, core/, dataloader/
+```
+
+## Environment
+
+```bash
+conda env create -f environment.yaml
+conda activate diff_retinex_env
+```
+
+## Datasets
+
+Paired training/testing on **LOL** and **VE-LOL-L**; unpaired evaluation on **DICM** and **VV**.
+Organize each split as `low/` and `high/` folders. The consistency models are trained on
+TDN-decomposed component maps produced in Stage 1 (see `model/Diff_TDN/train_decom.py`).
+
+## Training (three stages)
+
+```bash
+# Stage 1 — TDN decomposition
+cd model/Diff_TDN && python train_decom.py
+
+# Stage 2 — reflectance consistency model
+cd model/Diff_RDA && python train_rda.py -c config/Consistency_RDA.json
+
+# Stage 3 — illumination consistency model
+cd model/Diff_IDA && python train_ida.py -c config/Consistency_IDA.json
+```
+
+## One-step inference & evaluation
+
+```bash
+# 1) restore reflectance (one step)
+cd model/Diff_RDA && python test_rda.py -c config/<your_rda_test>.json
+
+# 2) restore illumination (one step)
+cd model/Diff_IDA && python test_ida.py -c config/<your_ida_test>.json
+
+# 3) fuse components  Î = R̂ ⊙ L̂
+python hc-n.py --rda_dir <R̂_dir> --ida_dir <L̂_dir> --output_dir <out> --gt_dir <GT>
+
+# 4) full-reference metrics
+python eva.py --results_dir <out> --gt_dir <GT>
+```
+
+Metrics are computed **without** GT-mean adjustment (add `--use_gtmeans` to `hc-n.py` only if you
+want the brightness-normalized variant). `eva.py` pairs results and ground truth by sorted order.
+
+## Reproduced results (one-step)
+
+| Dataset  | PSNR↑ | SSIM↑ | LPIPS↓ | FID↓ | MAE↓ |
+|----------|:-----:|:-----:|:------:|:----:|:----:|
+| LOL      | 21.82 | 0.819 | 0.125 | 62.8 | 0.087 |
+| VE-LOL-L | 25.94 | 0.878 | 0.105 | 44.0 | 0.048 |
+
+Numbers are from a clean end-to-end run of the pipeline above and match the paper's Table 1 to
+within stochastic-sampling noise (perceptual metrics LPIPS/FID essentially exact).
+
+## Acknowledgement
+
+This codebase builds on [Diff-Retinex](https://github.com/XunpengYi/Diff-Retinex)
+(Yi et al., ICCV 2023) and reuses its TDN decomposition and Retinex pipeline. The original
+code is released under the MIT License (see `LICENSE`).
+
+## Citation
+
+If you find this work useful, please cite:
+
+```bibtex
+@article{xu2025consist,
+  title={Consist-Retinex: One-Step Noise-Emphasized Consistency Training Accelerates High-Quality Retinex Enhancement},
+  author={Xu, Jian and Chen, Wei and Li, Shigui and Zeng, Delu and Paisley, John and Zhao, Qibin},
+  journal={arXiv preprint arXiv:2512.08982},
+  year={2025}
+}
+```

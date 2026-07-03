@@ -1,0 +1,19 @@
+{
+  "name": "Consistency_LOL_eval15_best",
+  "phase": "val",
+  "gpu_ids": [
+    2
+  ],
+  "path": {
+    "log": "logs",
+    "tb_logger": "tb_logger",
+    "results": "results",
+    "checkpoint": "checkpoint"
+  },
+  "datasets": {
+    "val": {
+      "dataroot": "test_dataset/eval15",
+      "data_len": 15
+    }
+  }
+}

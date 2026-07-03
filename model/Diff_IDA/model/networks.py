@@ -1,0 +1,216 @@
+import functools
+import logging
+import torch
+import torch.nn as nn
+from torch.nn import init
+
+logger = logging.getLogger('base')
+
+####################
+# initialize
+####################
+
+def weights_init_normal(m, std=0.02):
+    classname = m.__class__.__name__
+    if classname.find('Conv') != -1:
+        init.normal_(m.weight.data, 0.0, std)
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('Linear') != -1:
+        init.normal_(m.weight.data, 0.0, std)
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('BatchNorm2d') != -1:
+        init.normal_(m.weight.data, 1.0, std)
+        init.constant_(m.bias.data, 0.0)
+
+
+def weights_init_kaiming(m, scale=1):
+    classname = m.__class__.__name__
+    if classname.find('Conv2d') != -1:
+        init.kaiming_normal_(m.weight.data, a=0, mode='fan_in')
+        m.weight.data *= scale
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('Linear') != -1:
+        init.kaiming_normal_(m.weight.data, a=0, mode='fan_in')
+        m.weight.data *= scale
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('BatchNorm2d') != -1:
+        init.constant_(m.weight.data, 1.0)
+        init.constant_(m.bias.data, 0.0)
+
+
+def weights_init_orthogonal(m):
+    classname = m.__class__.__name__
+    if classname.find('Conv') != -1:
+        init.orthogonal_(m.weight.data, gain=1)
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('Linear') != -1:
+        init.orthogonal_(m.weight.data, gain=1)
+        if m.bias is not None:
+            m.bias.data.zero_()
+    elif classname.find('BatchNorm2d') != -1:
+        init.constant_(m.weight.data, 1.0)
+        init.constant_(m.bias.data, 0.0)
+
+
+def init_weights(net, init_type='kaiming', scale=1, std=0.02):
+    logger.info('Initialization method [{:s}]'.format(init_type))
+    if init_type == 'normal':
+        weights_init_normal_ = functools.partial(weights_init_normal, std=std)
+        net.apply(weights_init_normal_)
+    elif init_type == 'kaiming':
+        weights_init_kaiming_ = functools.partial(
+            weights_init_kaiming, scale=scale)
+        net.apply(weights_init_kaiming_)
+    elif init_type == 'orthogonal':
+        net.apply(weights_init_orthogonal)
+    else:
+        raise NotImplementedError(
+            'initialization method [{:s}] not implemented'.format(init_type))
+
+
+####################
+# Consistency Model Wrapper
+####################
+
+class ConsistencyModelWrapper(nn.Module):
+    """
+    Wrapper for UNet to work with Consistency Models
+    🔥 修正版：与条件DDPM保持一致
+    
+    输入格式：[condition, noisy_image] 拼接后的 6 通道
+    """
+    def __init__(self, unet_model, unet_fn):
+        super().__init__()
+        self.unet = unet_model
+        self.unet_fn = unet_fn
+        
+    def denoise(self, x, t):
+        """
+        Args:
+            x: 输入张量 [B, 6, H, W] - 已经拼接好的 [condition, c_in*noisy_image]
+            t: 时间戳张量 [B, 1] 或 [B]
+        Returns:
+            去噪输出 [B, 3, H, W]
+        """
+        # 确保 t 有正确的形状
+        if t.dim() == 1:
+            t = t.unsqueeze(-1)  # [B] -> [B, 1]
+        
+        # 🔥 关键：x 已经是 [condition, noisy_image] 拼接好的 6 通道
+        # 直接送入 UNet，不需要再做处理
+        output = self.unet(x, t)
+        
+        # 🔥 可选：使用 Restormer 进行refinement
+        if self.unet_fn is not None:
+            # 提取 condition (前3个通道)
+            condition = x[:, :1, :, :]
+            
+            # 将 condition 和 UNet 输出拼接，送入 Restormer
+            refined_input = torch.cat([condition, output], dim=1)  # [B, 6, H, W]
+            output = self.unet_fn(refined_input, t)
+        
+        return output
+    
+    def set_loss(self, device):
+        """兼容性方法 - Consistency Model 不需要在网络内定义损失"""
+        pass
+    
+    def set_new_noise_schedule(self, schedule_opt, device):
+        """兼容性方法 - Consistency Model 不使用 noise schedule"""
+        pass
+    
+    def forward(self, x, t):
+        """前向传播 - 直接调用 denoise"""
+        return self.denoise(x, t)
+
+
+####################
+# define network
+####################
+
+def define_G(opt):
+    model_opt = opt['model']
+    model_type = model_opt.get('which_model_G', 'ddpm')
+    
+    # 导入相应的模块
+    if model_type == 'consistency':
+        # Consistency Model 使用 sr3 modules
+        from .sr3_modules import unet, consist_unet
+    elif model_type == 'ddpm':
+        from .ddpm_modules import diffusion, unet
+    elif model_type == 'sr3':
+        from .sr3_modules import diffusion, unet, consist_unet
+    else:
+        raise NotImplementedError(f'Model type {model_type} not implemented')
+    
+    # 设置默认的 norm_groups
+    if ('norm_groups' not in model_opt['unet']) or model_opt['unet']['norm_groups'] is None:
+        model_opt['unet']['norm_groups'] = 32
+        if 'unet_fn' in model_opt:
+            model_opt['unet_fn']['norm_groups'] = 16
+    
+    # 创建 UNet
+    # 🔥 注意：in_channel 应该是 2 (condition 1+ noisy_image 1)
+    model = unet.UNet(
+        in_channel=model_opt['unet']['in_channel'],
+        out_channel=model_opt['unet']['out_channel'],
+        norm_groups=model_opt['unet']['norm_groups'],
+        inner_channel=model_opt['unet']['inner_channel'],
+        channel_mults=model_opt['unet']['channel_multiplier'],
+        res_blocks=model_opt['unet']['res_blocks'],
+        dropout=model_opt['unet']['dropout']
+    )
+
+    # 创建 Restormer (可选的refinement网络)
+    Unet_fn = None
+    if 'unet_fn' in model_opt and model_opt['unet_fn'] is not None:
+        Unet_fn = consist_unet.consist_Unet(
+        in_channel=model_opt['unet_fn']['in_channel'],
+        out_channel=model_opt['unet_fn']['out_channel'],
+        norm_groups=model_opt['unet_fn']['norm_groups'],
+        inner_channel=model_opt['unet_fn']['inner_channel'],
+        channel_mults=model_opt['unet_fn']['channel_multiplier'],
+        res_blocks=model_opt['unet_fn']['res_blocks'],
+        dropout=model_opt['unet_fn']['dropout']
+    )
+    
+    # 根据模型类型选择包装方式
+    if model_type == 'consistency':
+        # 🔥 Consistency Models: 返回包装后的模型
+        netG = ConsistencyModelWrapper(model, Unet_fn)
+        logger.info('Created Consistency Model with wrapper')
+    else:
+        # 标准扩散模型 - 需要导入 diffusion module
+        if model_type == 'ddpm':
+            from .ddpm_modules import diffusion
+        else:
+            from .sr3_modules import diffusion
+            
+        netG = diffusion.GaussianDiffusion(
+            model,
+            Unet_fn,
+            image_size=model_opt['diffusion']['image_size'],
+            channels=model_opt['diffusion']['channels'],
+            loss_type='l1',
+            conditional=model_opt['diffusion']['conditional'],
+            schedule_opt=model_opt['beta_schedule']['train']
+        )
+        logger.info('Created Gaussian Diffusion Model')
+    
+    # 初始化权重
+    if opt['phase'] == 'train':
+        init_weights(netG, init_type='orthogonal')
+        logger.info('Initialized weights with orthogonal method')
+    
+    # 多GPU支持
+    if opt['gpu_ids'] and opt['distributed']:
+        assert torch.cuda.is_available()
+        netG = nn.DataParallel(netG)
+        logger.info(f'Using DataParallel on GPUs: {opt["gpu_ids"]}')
+    
+    return netG
