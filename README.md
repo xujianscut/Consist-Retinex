@@ -119,15 +119,7 @@ For **VE-LOL-L**, swap `inference_lol.json` → `inference_velol.json` (componen
 computed **without** GT-mean adjustment (add `--use_gtmeans` to `hc-n.py` only if you want the
 brightness-normalized variant). `eva.py` pairs results and ground truth by sorted order.
 
-## Reproduced results (one-step)
 
-| Dataset  | PSNR↑ | SSIM↑ | LPIPS↓ | FID↓ | MAE↓ |
-|----------|:-----:|:-----:|:------:|:----:|:----:|
-| LOL      | 21.82 | 0.819 | 0.125 | 62.8 | 0.087 |
-| VE-LOL-L | 25.94 | 0.878 | 0.105 | 44.0 | 0.048 |
-
-Numbers are from a clean end-to-end run of the pipeline above and match the paper's Table 1 to
-within stochastic-sampling noise (perceptual metrics LPIPS/FID essentially exact).
 
 ## Acknowledgement
 
