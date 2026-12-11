@@ -6,10 +6,10 @@
   ],
   "distributed": false,
   "path": {
-    "log": "../../outputs/lol/rda/logs",
-    "tb_logger": "../../outputs/lol/rda/tb_logger",
-    "results": "../../outputs/lol/rda/results",
-    "checkpoint": "../../outputs/lol/rda/checkpoints",
+    "log": "../../../../outputs/lol/rda/logs",
+    "tb_logger": "../../../../outputs/lol/rda/tb_logger",
+    "results": "../../../../outputs/lol/rda/results",
+    "checkpoint": "../../../../outputs/lol/rda/checkpoints",
     "resume_state": "../../weights/rda/final_gen.pth"
   },
   "datasets": {

@@ -6,10 +6,10 @@
   ],
   "distributed": false,
   "path": {
-    "log": "../../outputs/velol/ida/logs",
-    "tb_logger": "../../outputs/velol/ida/tb_logger",
-    "results": "../../outputs/velol/ida/results",
-    "checkpoint": "../../outputs/velol/ida/checkpoints",
+    "log": "../../../../outputs/velol/ida/logs",
+    "tb_logger": "../../../../outputs/velol/ida/tb_logger",
+    "results": "../../../../outputs/velol/ida/results",
+    "checkpoint": "../../../../outputs/velol/ida/checkpoints",
     "resume_state": "../../weights/ida/final_gen.pth"
   },
   "datasets": {

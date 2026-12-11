@@ -6,10 +6,10 @@
   ],
   "distributed": false,
   "path": {
-    "log": "../../outputs/lol/ida/logs",
-    "tb_logger": "../../outputs/lol/ida/tb_logger",
-    "results": "../../outputs/lol/ida/results",
-    "checkpoint": "../../outputs/lol/ida/checkpoints",
+    "log": "../../../../outputs/lol/ida/logs",
+    "tb_logger": "../../../../outputs/lol/ida/tb_logger",
+    "results": "../../../../outputs/lol/ida/results",
+    "checkpoint": "../../../../outputs/lol/ida/checkpoints",
     "resume_state": "../../weights/ida/final_gen.pth"
   },
   "datasets": {

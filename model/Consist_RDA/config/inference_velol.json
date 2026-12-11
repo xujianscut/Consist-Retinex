@@ -6,10 +6,10 @@
   ],
   "distributed": false,
   "path": {
-    "log": "../../outputs/velol/rda/logs",
-    "tb_logger": "../../outputs/velol/rda/tb_logger",
-    "results": "../../outputs/velol/rda/results",
-    "checkpoint": "../../outputs/velol/rda/checkpoints",
+    "log": "../../../../outputs/velol/rda/logs",
+    "tb_logger": "../../../../outputs/velol/rda/tb_logger",
+    "results": "../../../../outputs/velol/rda/results",
+    "checkpoint": "../../../../outputs/velol/rda/checkpoints",
     "resume_state": "../../weights/rda/final_gen.pth"
   },
   "datasets": {
