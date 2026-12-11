@@ -5,7 +5,7 @@
 Consist-Retinex is a consistency-model framework for **one-step** low-light image enhancement.
 It first uses a Retinex Transformer Decomposition Network (TDN) to factorize an image into
 reflectance and illumination, then trains two conditional consistency models — one for
-reflectance (`Diff_RDA`) and one for illumination (`Diff_IDA`) — with a **Retinex-aware dual
+reflectance (`Consist_RDA`) and one for illumination (`Consist_IDA`) — with a **Retinex-aware dual
 objective** (temporal consistency + paired ground-truth fixed-point alignment) and
 **adaptive noise-emphasized sampling** that concentrates supervision near the high-noise
 endpoint used at inference. At test time each component is restored in a single forward pass
@@ -15,9 +15,9 @@ and the result is reconstructed as `Î = R̂ ⊙ L̂`.
 
 ## Method overview
 
-1. **TDN decomposition** (`model/Diff_TDN`): `(R_l, L_l) = D(I_l)`, `(R_n, L_n) = D(I_n)`.
-2. **Reflectance consistency model** `f^R` (`model/Diff_RDA`, Restormer+U-Net hybrid, ~45M).
-3. **Illumination consistency model** `f^L` (`model/Diff_IDA`, compact U-Net, ~12M).
+1. **TDN decomposition** (`model/TDN`): `(R_l, L_l) = D(I_l)`, `(R_n, L_n) = D(I_n)`.
+2. **Reflectance consistency model** `f^R` (`model/Consist_RDA`, Restormer+U-Net hybrid, ~45M).
+3. **Illumination consistency model** `f^L` (`model/Consist_IDA`, compact U-Net, ~12M).
 4. **Dual objective**: `L_total = λ_consist · L_consist + λ_fixed · L_fixed`
    (`λ_consist = 1.0`, `λ_fixed = 0.3`).
 5. **Noise-emphasized sampling**: 95% of fixed-point supervision drawn from
@@ -29,12 +29,13 @@ and the result is reconstructed as `Î = R̂ ⊙ L̂`.
 ```
 .
 ├── model/
-│   ├── Diff_TDN/       # Stage 1: Retinex Transformer Decomposition Network
-│   ├── Diff_RDA/       # Stage 2: reflectance consistency model (train/test)
-│   └── Diff_IDA/       # Stage 3: illumination consistency model (train/test)
+│   ├── TDN/            # Stage 1: Retinex Transformer Decomposition Network
+│   ├── Consist_RDA/    # Stage 2: reflectance consistency model (train/test)
+│   └── Consist_IDA/    # Stage 3: illumination consistency model (train/test)
 ├── test.py             # integrated multi-stage inference driver
-├── hc-n.py             # fuse reflectance & illumination components (Î = R̂ ⊙ L̂)
-├── eva.py              # full-reference metrics (PSNR/SSIM/LPIPS/FID/MAE)
+├── fuse.py             # fuse reflectance & illumination components (Î = R̂ ⊙ L̂)
+├── evaluate.py         # full-reference metrics (PSNR/SSIM/LPIPS/FID/MAE)
+├── evaluate_no_reference.py  # no-reference metrics (PI/NIQE)
 ├── environment.yaml    # conda environment
 └── config/, core/, dataloader/
 ```
@@ -43,7 +44,7 @@ and the result is reconstructed as `Î = R̂ ⊙ L̂`.
 
 ```bash
 conda env create -f environment.yaml
-conda activate diff_retinex_env
+conda activate consist_retinex
 ```
 
 ## Pretrained weights
@@ -60,8 +61,8 @@ Layout after extraction:
 
 ```
 weights/
-├── tdn/checkpoint_LOL_Diff_TDN.pth         # TDN (LOL / LOL-v1)
-├── tdn/checkpoint_lolv2_real_Diff_TDN.pth  # TDN (VE-LOL-L / LOL-v2 real)
+├── tdn/checkpoint_LOL_TDN.pth              # TDN (LOL / LOL-v1)
+├── tdn/checkpoint_lolv2_real_TDN.pth       # TDN (VE-LOL-L / LOL-v2 real)
 ├── rda/final_gen.pth                       # reflectance consistency model
 └── ida/final_gen.pth                       # illumination consistency model
 ```
@@ -75,49 +76,49 @@ required; the EMA target is copied from the student automatically when absent.
 
 Paired training/testing on **LOL** and **VE-LOL-L**; unpaired evaluation on **DICM** and **VV**.
 Organize each split as `low/` and `high/` folders. The consistency models are trained on
-TDN-decomposed component maps produced in Stage 1 (see `model/Diff_TDN/train_decom.py`).
+TDN-decomposed component maps produced in Stage 1 (see `model/TDN/train_decom.py`).
 
 ## Training (three stages)
 
 ```bash
 # Stage 1 — TDN decomposition
-cd model/Diff_TDN && python train_decom.py
+cd model/TDN && python train_decom.py
 
 # Stage 2 — reflectance consistency model
-cd model/Diff_RDA && python train_rda.py -c config/Consistency_RDA.json
+cd model/Consist_RDA && python train_rda.py -c config/Consistency_RDA.json
 
 # Stage 3 — illumination consistency model
-cd model/Diff_IDA && python train_ida.py -c config/Consistency_IDA.json
+cd model/Consist_IDA && python train_ida.py -c config/Consistency_IDA.json
 ```
 
 ## One-step inference & evaluation
 
-Ready-to-use configs are provided under `model/Diff_RDA/config/inference_{lol,velol}.json` and
-`model/Diff_IDA/config/inference_{lol,velol}.json`. They point `resume_state` at the downloaded
+Ready-to-use configs are provided under `model/Consist_RDA/config/inference_{lol,velol}.json` and
+`model/Consist_IDA/config/inference_{lol,velol}.json`. They point `resume_state` at the downloaded
 `weights/` and write outputs to `outputs/`. Example for **LOL**:
 
 ```bash
 # 1) restore reflectance (one step)
-cd model/Diff_RDA && python test_rda.py -c config/inference_lol.json && cd ../..
+cd model/Consist_RDA && python test_rda.py -c config/inference_lol.json && cd ../..
 
 # 2) restore illumination (one step)
-cd model/Diff_IDA && python test_ida.py -c config/inference_lol.json && cd ../..
+cd model/Consist_IDA && python test_ida.py -c config/inference_lol.json && cd ../..
 
 # 3) fuse components  Î = R̂ ⊙ L̂
-python hc-n.py \
+python fuse.py \
   --rda_dir outputs/lol/rda/results \
   --ida_dir outputs/lol/ida/results \
   --output_dir outputs/lol/fused \
   --gt_dir <normal-light GT dir>
 
 # 4) full-reference metrics
-python eva.py --results_dir outputs/lol/fused --gt_dir <normal-light GT dir>
+python evaluate.py --results_dir outputs/lol/fused --gt_dir <normal-light GT dir>
 ```
 
 For **VE-LOL-L**, swap `inference_lol.json` → `inference_velol.json` (component data
 `dataset/LOL_L/test`) and evaluate against the VE-LOL-L normal-light images. Metrics are
-computed **without** GT-mean adjustment (add `--use_gtmeans` to `hc-n.py` only if you want the
-brightness-normalized variant). `eva.py` pairs results and ground truth by sorted order.
+computed **without** GT-mean adjustment (add `--use_gtmeans` to `fuse.py` only if you want the
+brightness-normalized variant). `evaluate.py` pairs results and ground truth by sorted order.
 
 
 

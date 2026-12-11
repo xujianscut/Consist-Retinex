@@ -6,7 +6,7 @@ import numpy as np
 import cv2
 import os
 import dataloader as Data
-import model.Diff_RDA.core.metrics as Metrics
+import model.Consist_RDA.core.metrics as Metrics
 import time
 
 def normal_to_minus1_1(x):
@@ -30,9 +30,9 @@ def stage1_tdn_decomposition(args, opt, val_loader, logger):
     os.makedirs(intermediate_path, exist_ok=True)
     
     # 加载TDN模型
-    from model.Diff_TDN.TDN_network import DecomNet as create_model
+    from model.TDN.TDN_network import DecomNet as create_model
     model_TDN = create_model().to(device)
-    model_TDN_weight_path = "model/Diff_TDN/weights/checkpoint_LOL_Diff_TDN.pth"
+    model_TDN_weight_path = "model/TDN/weights/checkpoint_LOL_TDN.pth"
     model_TDN.load_state_dict(torch.load(model_TDN_weight_path, map_location=device)['model'])
     model_TDN.eval()
     logger.info('Stage 1: TDN Model Loaded')
@@ -70,7 +70,7 @@ def stage1_tdn_decomposition(args, opt, val_loader, logger):
 
 def stage2_rda_enhancement(args, opt_RDA, intermediate_path, logger):
     """Stage 2: RDA增强R分量"""
-    import model.Diff_RDA.model as Model_RDA
+    import model.Consist_RDA.model as Model_RDA
     import torchvision
     
     consistency_RDA = Model_RDA.create_model(opt_RDA)
@@ -120,7 +120,7 @@ def stage2_rda_enhancement(args, opt_RDA, intermediate_path, logger):
 
 def stage3_ida_and_fusion(args, opt_IDA, opt, intermediate_path, result_path, logger):
     """Stage 3: IDA增强L分量并融合"""
-    import model.Diff_IDA.model as Model_IDA
+    import model.Consist_IDA.model as Model_IDA
     import torchvision
     
     consistency_IDA = Model_IDA.create_model(opt_IDA)
@@ -238,9 +238,9 @@ def stage3_ida_and_fusion(args, opt_IDA, opt, intermediate_path, result_path, lo
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--config', type=str, default='config/Consistency_RDA_test.json')
-    parser.add_argument('--config_RDA', type=str, default='model/Diff_RDA/config/Consistency_RDA_test.json')
-    parser.add_argument('--config_IDA', type=str, default='model/Diff_IDA/config/Consistency_IDA_test.json')
+    parser.add_argument('--config', type=str, default='config/consist_retinex_test.json')
+    parser.add_argument('--config_RDA', type=str, default='model/Consist_RDA/config/Consistency_RDA_test.json')
+    parser.add_argument('--config_IDA', type=str, default='model/Consist_IDA/config/Consistency_IDA_test.json')
     parser.add_argument('-p', '--phase', type=str, choices=['val', 'test'], default='val')
     parser.add_argument('-gpu', '--gpu_ids', type=str, default=None)
     parser.add_argument('--use_gtmeans', type=bool, default=False)

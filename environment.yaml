@@ -1,4 +1,4 @@
-name: diff_retinex_env
+name: consist_retinex
 channels:
   - defaults
   - pytorch

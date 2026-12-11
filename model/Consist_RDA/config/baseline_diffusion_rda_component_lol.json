@@ -1,0 +1,77 @@
+{
+  "name": "baseline_diffusion_RDA_component_LOL_260504",
+  "phase": "val",
+  "gpu_ids": [
+    2
+  ],
+  "path": {
+    "log": "logs",
+    "tb_logger": "tb_logger",
+    "results": "results",
+    "checkpoint": "checkpoint",
+    "resume_state": "weights/best"
+  },
+  "datasets": {
+    "val": {
+      "name": "baseline_diffusion_RDA_test",
+      "dataroot": "dataset/LOL_RDA_data/test",
+      "data_len": -1
+    }
+  },
+  "model": {
+    "which_model_G": "sr3",
+    "finetune_norm": false,
+    "unet": {
+      "in_channel": 6,
+      "out_channel": 3,
+      "inner_channel": 64,
+      "channel_multiplier": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "attn_res": [
+        32
+      ],
+      "res_blocks": 2,
+      "dropout": 0.1
+    },
+    "unet_fn": {
+      "in_channel": 6,
+      "out_channel": 3
+    },
+    "beta_schedule": {
+      "train": {
+        "schedule": "linear",
+        "n_timestep": 1000,
+        "linear_start": 1e-06,
+        "linear_end": 0.01
+      },
+      "val": {
+        "schedule": "linear",
+        "n_timestep": 1000,
+        "linear_start": 1e-06,
+        "linear_end": 0.01
+      }
+    },
+    "diffusion": {
+      "image_size": 128,
+      "channels": 3,
+      "conditional": true
+    }
+  },
+  "train": {
+    "n_iter": 1000000,
+    "val_freq": 2000,
+    "save_checkpoint_freq": 10000,
+    "print_freq": 100,
+    "optimizer": {
+      "type": "adam",
+      "lr": 0.0001
+    }
+  },
+  "test": {
+    "multi_step_count": 2
+  }
+}

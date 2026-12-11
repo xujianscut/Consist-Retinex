@@ -1,0 +1,81 @@
+{
+  "name": "Consistency_RDA_Test",
+  "phase": "val",
+  "gpu_ids": [
+    2
+  ],
+  "distributed": false,
+  "path": {
+    "log": "logs_test",
+    "tb_logger": "tb_logger_test",
+    "results": "results_test",
+    "checkpoint": "checkpoints",
+    "resume_state": "model/Consist_RDA/experiments/Consistency_RDA_251105_221826_LOLdataset/checkpoints/final"
+  },
+  "datasets": {
+    "val": {
+      "name": "CM_RDA_test",
+      "dataroot": "dataset/VV/test",
+      "data_len": -1
+    }
+  },
+  "model": {
+    "which_model_G": "consistency",
+    "finetune_norm": false,
+    "unet": {
+      "in_channel": 6,
+      "out_channel": 3,
+      "inner_channel": 64,
+      "channel_multiplier": [
+        1,
+        2,
+        4,
+        6
+      ],
+      "attn_res": [
+        32
+      ],
+      "res_blocks": 2,
+      "dropout": 0.2
+    },
+    "unet_fn": {
+      "in_channel": 6,
+      "out_channel": 3
+    },
+    "diffusion": {
+      "image_size": 128,
+      "channels": 3,
+      "conditional": true
+    },
+    "beta_schedule": {
+      "train": {
+        "schedule": "linear",
+        "n_timestep": 2000,
+        "linear_start": 1e-06,
+        "linear_end": 0.01
+      }
+    },
+    "sigma_min": 0.002,
+    "sigma_max": 80,
+    "sigma_data": 0.5,
+    "rho": 7.0,
+    "num_scales": 10,
+    "training_mode": "consistency_training"
+  },
+  "train": {
+    "n_iter": 200000,
+    "val_freq": 100,
+    "save_checkpoint_freq": 100,
+    "print_freq": 30,
+    "ema_rate": 0.9999,
+    "loss_type": "l2",
+    "optimizer": {
+      "type": "adamw",
+      "lr": 0.0001
+    }
+  },
+  "test": {
+    "sampling_mode": "Single-step",
+    "multi_step_count": 1
+  }
+}
